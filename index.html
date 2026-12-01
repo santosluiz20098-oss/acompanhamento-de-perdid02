@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acompanhamento de Pedidos</title>
+<style>
+  :root{
+    --bg:#f3f5f9; --card:#fff; --txt:#1c2330; --muted:#6b7587; --line:#dde2ec;
+    --pri:#1f5fd6; --pri2:#174aa8; --ok:#16833f; --warn:#b7791f; --bad:#c0392b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt);font-size:14px}
+  .hidden{display:none!important}
+
+  .err{color:var(--bad);margin-top:10px;min-height:18px;font-size:13px}
+
+  label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+  input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:14px;background:#fff;color:var(--txt)}
+  input:focus,select:focus{outline:2px solid #b9cdf5;border-color:var(--pri)}
+  input[readonly]{background:#eef1f7;font-weight:700}
+  button{cursor:pointer;border:0;border-radius:7px;padding:9px 14px;font-size:14px;font-weight:600;background:var(--pri);color:#fff}
+  button:hover{background:var(--pri2)}
+  button.sec{background:#e6eaf2;color:var(--txt)}
+  button.sec:hover{background:#d8deea}
+  button.danger{background:var(--bad)}
+  button.sm{padding:5px 9px;font-size:12px}
+  .full{width:100%;margin-top:6px}
+
+  /* APP */
+  header{background:var(--pri);color:#fff;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  header h1{margin:0;font-size:18px}
+  header button{background:rgba(255,255,255,.18)}
+  header button:hover{background:rgba(255,255,255,.3)}
+  main{padding:16px;max-width:1500px;margin:0 auto}
+
+  .card{background:var(--card);border-radius:10px;padding:16px;box-shadow:0 1px 4px rgba(0,0,0,.07);margin-bottom:16px}
+  .card h2{margin:0 0 12px;font-size:16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+  .actions{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+  .check{display:flex;align-items:center;gap:8px;padding-top:22px}
+  .check input{width:auto}
+  .check label{margin:0;color:var(--txt)}
+
+  .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+  .sum{background:var(--card);border-radius:10px;padding:12px 14px;box-shadow:0 1px 4px rgba(0,0,0,.07)}
+  .sum span{display:block;font-size:12px;color:var(--muted)}
+  .sum b{font-size:18px}
+
+  .filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;align-items:end;margin-bottom:12px}
+
+  /* TABELA com barras de rolagem (lateral e vertical) */
+  .table-wrap{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:8px;background:#fff}
+  table{border-collapse:collapse;min-width:1500px;width:100%}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}
+  th{position:sticky;top:0;background:#e9eef8;z-index:1;font-size:12px;text-transform:uppercase;letter-spacing:.3px}
+  td.num,th.num{text-align:right}
+  tr:hover td{background:#f7f9fd}
+  td select{padding:4px 6px;font-size:13px;width:auto}
+  .badge{padding:3px 9px;border-radius:12px;font-size:12px;font-weight:700}
+  .b-troca{background:#fdecc8;color:var(--warn)}
+  .b-normal{background:#dcefe3;color:var(--ok)}
+  .st-liberado{color:var(--ok);font-weight:700}
+  .st-cancelado{color:var(--bad);font-weight:700}
+  .st-programado{color:var(--pri);font-weight:700}
+  .empty{padding:24px;text-align:center;color:var(--muted)}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  td input[type=checkbox]{width:18px;height:18px}
+</style>
+</head>
+<body>
+
+<!-- APP -->
+<div id="app">
+  <header>
+    <h1>📦 Acompanhamento de Pedidos</h1>
+  </header>
+
+  <main>
+    <div class="card">
+      <h2 id="formTitle">Novo pedido</h2>
+      <form id="orderForm" autocomplete="off">
+        <div class="grid">
+          <div><label for="fData">Data do pedido</label><input id="fData" type="date" required></div>
+          <div><label for="fNumero">Nº do pedido</label><input id="fNumero" type="text" required></div>
+          <div><label for="fCliente">Nome do cliente</label><input id="fCliente" type="text" required></div>
+          <div><label for="fStatus">Situação</label>
+            <select id="fStatus">
+              <option value="Liberado">Liberado</option>
+              <option value="Programado">Programado</option>
+              <option value="Cancelado">Cancelado</option>
+            </select></div>
+          <div><label for="fTipo">Tipo</label>
+            <select id="fTipo"><option value="Normal">Normal</option><option value="Troca">Troca</option></select></div>
+          <div><label for="fProg">Data programada</label><input id="fProg" type="date"></div>
+          <div><label for="fCarga">Nº da carga</label><input id="fCarga" type="text"></div>
+          <div><label for="fNF">Nº da nota fiscal</label><input id="fNF" type="text"></div>
+          <div><label for="fCidade">Cidade</label><input id="fCidade" type="text"></div>
+          <div><label for="fRota">Rota</label>
+            <select id="fRota"><option value="">—</option><option>A</option><option>B</option><option>C</option><option>H</option></select></div>
+          <div><label for="fCub">Cubagem (m³)</label><input id="fCub" type="number" step="0.01" min="0"></div>
+          <div><label for="fValor">Valor do pedido (R$)</label><input id="fValor" type="number" step="0.01" min="0"></div>
+          <div><label for="fPct">Comissão (%)</label><input id="fPct" type="number" step="0.01" min="0" value="3.5"></div>
+          <div><label for="fCom">Comissão (R$)</label><input id="fCom" type="text" readonly value="R$ 0,00"></div>
+          <div class="check"><input id="fEntregue" type="checkbox"><label for="fEntregue">Pedido entregue</label></div>
+        </div>
+        <div class="hint">Pedido do tipo <b>Troca</b> não gera comissão. O pedido é salvo automaticamente ao adicionar.</div>
+        <div class="actions">
+          <button type="submit" id="btnSave">Adicionar pedido</button>
+          <button type="button" class="sec hidden" id="btnCancelEdit">Cancelar edição</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="summary">
+      <div class="sum"><span>Pedidos (filtrados)</span><b id="sQtd">0</b></div>
+      <div class="sum"><span>Valor total</span><b id="sValor">R$ 0,00</b></div>
+      <div class="sum"><span>Cubagem total</span><b id="sCub">0,00 m³</b></div>
+      <div class="sum"><span>Comissão total</span><b id="sCom">R$ 0,00</b></div>
+      <div class="sum"><span>Entregues</span><b id="sEnt">0</b></div>
+    </div>
+
+    <div class="card">
+      <h2>Pedidos</h2>
+      <div class="filters">
+        <div><label for="qBusca">Buscar</label><input id="qBusca" type="text" placeholder="Pedido, cliente, NF, carga, cidade"></div>
+        <div><label for="qMes">Mês/Ano</label><input id="qMes" type="month"></div>
+        <div><label for="qStatus">Situação</label>
+          <select id="qStatus"><option value="">Todas</option><option>Liberado</option><option>Programado</option><option>Cancelado</option></select></div>
+        <div><label for="qTipo">Tipo</label>
+          <select id="qTipo"><option value="">Todos</option><option>Normal</option><option>Troca</option></select></div>
+        <div><label for="qRota">Rota</label>
+          <select id="qRota"><option value="">Todas</option><option>A</option><option>B</option><option>C</option><option>H</option></select></div>
+        <div><label for="qEnt">Entrega</label>
+          <select id="qEnt"><option value="">Todas</option><option value="s">Entregues</option><option value="n">Não entregues</option></select></div>
+        <div><button type="button" class="sec" id="btnLimpar">Limpar filtros</button></div>
+        <div><button type="button" id="btnCsv">Exportar CSV</button></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th><th>Pedido</th><th>Cliente</th><th>Situação</th><th>Tipo</th>
+              <th>Programado</th><th>Carga</th><th>NF</th><th>Cidade</th><th>Rota</th>
+              <th class="num">Cubagem</th><th class="num">Valor</th><th class="num">%</th>
+              <th class="num">Comissão</th><th>Entregue</th><th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div class="empty hidden" id="empty">Nenhum pedido encontrado.</div>
+      </div>
+      <div class="hint">Use a barra lateral para ver as demais colunas e a barra vertical para subir e descer na lista.</div>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY_ORDERS = 'pedidos_v1';
+  var DEFAULT_PCT = 3.5;
+
+  var orders = [];
+  var editingId = null;
+
+  function $(id) { return document.getElementById(id); }
+
+  /* ---------- armazenamento seguro ---------- */
+  function store(key, val) { try { localStorage.setItem(key, val); } catch (e) {} }
+  function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+  function remove(key) { try { localStorage.removeItem(key); } catch (e) {} }
+
+  function saveOrders() { store(KEY_ORDERS, JSON.stringify(orders)); }
+  function loadOrders() {
+    try {
+      var raw = load(KEY_ORDERS);
+      var arr = raw ? JSON.parse(raw) : [];
+      orders = Array.isArray(arr) ? arr : [];
+    } catch (e) { orders = []; }
+  }
+
+  /* ---------- formatação ---------- */
+  function num(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+  function brl(n) { return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+  function dec(n) { return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function fmtDate(s) {
+    if (!s) return '';
+    var p = s.split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : s;
+  }
+  function today() {
+    var d = new Date();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+  function calcCom(valor, pct, tipo) {
+    return tipo === 'Troca' ? 0 : valor * pct / 100;
+  }
+
+  /* ---------- formulário ---------- */
+  function updateCom() {
+    var c = calcCom(num($('fValor').value), num($('fPct').value), $('fTipo').value);
+    $('fCom').value = brl(c);
+  }
+  ['fValor', 'fPct'].forEach(function (id) { $(id).addEventListener('input', updateCom); });
+  $('fTipo').addEventListener('change', updateCom);
+
+  function resetForm() {
+    editingId = null;
+    $('orderForm').reset();
+    $('fData').value = today();
+    $('fPct').value = DEFAULT_PCT;
+    $('formTitle').textContent = 'Novo pedido';
+    $('btnSave').textContent = 'Adicionar pedido';
+    $('btnCancelEdit').classList.add('hidden');
+    updateCom();
+  }
+
+  function readForm() {
+    return {
+      data: $('fData').value,
+      numero: $('fNumero').value.trim(),
+      cliente: $('fCliente').value.trim(),
+      status: $('fStatus').value,
+      tipo: $('fTipo').value,
+      prog: $('fProg').value,
+      carga: $('fCarga').value.trim(),
+      nf: $('fNF').value.trim(),
+      cidade: $('fCidade').value.trim(),
+      rota: $('fRota').value,
+      cub: num($('fCub').value),
+      valor: num($('fValor').value),
+      pct: num($('fPct').value),
+      entregue: $('fEntregue').checked
+    };
+  }
+
+  function fillForm(o) {
+    $('fData').value = o.data || today();
+    $('fNumero').value = o.numero || '';
+    $('fCliente').value = o.cliente || '';
+    $('fStatus').value = o.status || 'Liberado';
+    $('fTipo').value = o.tipo || 'Normal';
+    $('fProg').value = o.prog || '';
+    $('fCarga').value = o.carga || '';
+    $('fNF').value = o.nf || '';
+    $('fCidade').value = o.cidade || '';
+    $('fRota').value = o.rota || '';
+    $('fCub').value = o.cub || '';
+    $('fValor').value = o.valor || '';
+    $('fPct').value = (o.pct === undefined || o.pct === null) ? DEFAULT_PCT : o.pct;
+    $('fEntregue').checked = !!o.entregue;
+    updateCom();
+  }
+
+  $('orderForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var o = readForm();
+    if (editingId) {
+      for (var i = 0; i < orders.length; i++) {
+        if (orders[i].id === editingId) { o.id = editingId; orders[i] = o; break; }
+      }
+    } else {
+      o.id = Date.now() + '-' + Math.floor(Math.random() * 1000);
+      orders.unshift(o);
+    }
+    saveOrders();
+    resetForm();
+    render();
+  });
+
+  $('btnCancelEdit').addEventListener('click', resetForm);
+
+  /* ---------- filtros ---------- */
+  ['qBusca', 'qMes', 'qStatus', 'qTipo', 'qRota', 'qEnt'].forEach(function (id) {
+    $(id).addEventListener('input', render);
+    $(id).addEventListener('change', render);
+  });
+  $('btnLimpar').addEventListener('click', function () {
+    $('qBusca').value = ''; $('qMes').value = ''; $('qStatus').value = '';
+    $('qTipo').value = ''; $('qRota').value = ''; $('qEnt').value = '';
+    render();
+  });
+
+  function filtered() {
+    var b = $('qBusca').value.trim().toLowerCase();
+    var mes = $('qMes').value, st = $('qStatus').value, tp = $('qTipo').value,
+        rt = $('qRota').value, en = $('qEnt').value;
+    return orders.filter(function (o) {
+      if (b) {
+        var txt = [o.numero, o.cliente, o.nf, o.carga, o.cidade].join(' ').toLowerCase();
+        if (txt.indexOf(b) === -1) return false;
+      }
+      if (mes && (o.data || '').slice(0, 7) !== mes) return false;
+      if (st && o.status !== st) return false;
+      if (tp && o.tipo !== tp) return false;
+      if (rt && o.rota !== rt) return false;
+      if (en === 's' && !o.entregue) return false;
+      if (en === 'n' && o.entregue) return false;
+      return true;
+    });
+  }
+
+  /* ---------- tabela ---------- */
+  function td(text, cls) {
+    var c = document.createElement('td');
+    c.textContent = text;
+    if (cls) c.className = cls;
+    return c;
+  }
+
+  function findOrder(id) {
+    for (var i = 0; i < orders.length; i++) if (orders[i].id === id) return orders[i];
+    return null;
+  }
+
+  function render() {
+    var list = filtered();
+    var tb = $('tbody');
+    tb.innerHTML = '';
+    var tv = 0, tc = 0, tcom = 0, te = 0;
+
+    list.forEach(function (o) {
+      var com = calcCom(o.valor || 0, o.pct || 0, o.tipo);
+      tv += o.valor || 0; tc += o.cub || 0; tcom += com; if (o.entregue) te++;
+
+      var tr = document.createElement('tr');
+      tr.appendChild(td(fmtDate(o.data)));
+      tr.appendChild(td(o.numero));
+      tr.appendChild(td(o.cliente));
+
+      var tdSt = document.createElement('td');
+      var sel = document.createElement('select');
+      ['Liberado', 'Programado', 'Cancelado'].forEach(function (s) {
+        var op = document.createElement('option');
+        op.value = s; op.textContent = s;
+        if (o.status === s) op.selected = true;
+        sel.appendChild(op);
+      });
+      sel.className = 'st-' + String(o.status).toLowerCase();
+      sel.addEventListener('change', function () {
+        var ord = findOrder(o.id);
+        if (ord) { ord.status = sel.value; saveOrders(); render(); }
+      });
+      tdSt.appendChild(sel);
+      tr.appendChild(tdSt);
+
+      var tdTp = document.createElement('td');
+      var bd = document.createElement('span');
+      bd.className = 'badge ' + (o.tipo === 'Troca' ? 'b-troca' : 'b-normal');
+      bd.textContent = o.tipo;
+      tdTp.appendChild(bd);
+      tr.appendChild(tdTp);
+
+      tr.appendChild(td(fmtDate(o.prog)));
+      tr.appendChild(td(o.carga));
+      tr.appendChild(td(o.nf));
+      tr.appendChild(td(o.cidade));
+      tr.appendChild(td(o.rota));
+      tr.appendChild(td(dec(o.cub || 0) + ' m³', 'num'));
+      tr.appendChild(td(brl(o.valor || 0), 'num'));
+      tr.appendChild(td(o.tipo === 'Troca' ? '—' : dec(o.pct || 0) + '%', 'num'));
+      tr.appendChild(td(brl(com), 'num'));
+
+      var tdEn = document.createElement('td');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!o.entregue;
+      cb.title = 'Confirmar entrega';
+      cb.addEventListener('change', function () {
+        var ord = findOrder(o.id);
+        if (ord) { ord.entregue = cb.checked; saveOrders(); render(); }
+      });
+      tdEn.appendChild(cb);
+      tr.appendChild(tdEn);
+
+      var tdAc = document.createElement('td');
+      var be = document.createElement('button');
+      be.type = 'button'; be.className = 'sec sm'; be.textContent = 'Editar';
+      be.addEventListener('click', function () {
+        var ord = findOrder(o.id);
+        if (!ord) return;
+        editingId = ord.id;
+        fillForm(ord);
+        $('formTitle').textContent = 'Editando pedido ' + ord.numero;
+        $('btnSave').textContent = 'Salvar alterações';
+        $('btnCancelEdit').classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      var bx = document.createElement('button');
+      bx.type = 'button'; bx.className = 'danger sm'; bx.textContent = 'Excluir';
+      bx.style.marginLeft = '6px';
+      bx.addEventListener('click', function () {
+        if (!confirm('Excluir o pedido ' + o.numero + '?')) return;
+        orders = orders.filter(function (x) { return x.id !== o.id; });
+        saveOrders();
+        if (editingId === o.id) resetForm();
+        render();
+      });
+      tdAc.appendChild(be); tdAc.appendChild(bx);
+      tr.appendChild(tdAc);
+
+      tb.appendChild(tr);
+    });
+
+    $('empty').classList.toggle('hidden', list.length > 0);
+    $('sQtd').textContent = list.length;
+    $('sValor').textContent = brl(tv);
+    $('sCub').textContent = dec(tc) + ' m³';
+    $('sCom').textContent = brl(tcom);
+    $('sEnt').textContent = te + ' de ' + list.length;
+  }
+
+  /* ---------- exportar CSV ---------- */
+  $('btnCsv').addEventListener('click', function () {
+    var rows = [['Data', 'Pedido', 'Cliente', 'Situação', 'Tipo', 'Programado', 'Carga', 'NF', 'Cidade', 'Rota', 'Cubagem', 'Valor', 'Comissão %', 'Comissão R$', 'Entregue']];
+    filtered().forEach(function (o) {
+      rows.push([fmtDate(o.data), o.numero, o.cliente, o.status, o.tipo, fmtDate(o.prog), o.carga, o.nf, o.cidade, o.rota,
+        String(o.cub || 0).replace('.', ','), String(o.valor || 0).replace('.', ','),
+        String(o.pct || 0).replace('.', ','), dec(calcCom(o.valor || 0, o.pct || 0, o.tipo)), o.entregue ? 'Sim' : 'Não']);
+    });
+    var csv = rows.map(function (r) {
+      return r.map(function (c) { return '"' + String(c === undefined || c === null ? '' : c).replace(/"/g, '""') + '"'; }).join(';');
+    }).join('\r\n');
+    var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'pedidos.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  });
+
+  /* ---------- início ---------- */
+  loadOrders();
+  resetForm();
+  render();
+})();
+</script>
+</body>
+</html>
